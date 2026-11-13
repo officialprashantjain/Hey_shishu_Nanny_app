@@ -515,6 +515,11 @@ export default function ActiveChatScreen() {
         }
         setPlayingAudioId(msgId);
 
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          playsInSilentModeIOS: true,
+        });
+
         const { sound: newSound } = await Audio.Sound.createAsync(
           {
             uri:

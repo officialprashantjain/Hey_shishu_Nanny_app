@@ -17,7 +17,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.prakhar9129.heyshishu-nannyapp",
       "googleServicesFile": "./config/GoogleService-Info.plist",
-      "buildNumber": "3",
+      "buildNumber": "5",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -37,6 +37,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.heyshishu.nannyapp",
+      "versionCode": 1,
       "edgeToEdgeEnabled": true,
       "navigationBarColor": "#FFF6E6",
       "navigationBarTranslucent": false,

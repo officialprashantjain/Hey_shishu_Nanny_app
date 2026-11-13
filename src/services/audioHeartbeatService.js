@@ -321,6 +321,7 @@ class AudioHeartbeatService {
         },
         ios: {
           extension: '.m4a',
+          outputFormat: Audio.IOSOutputFormat?.MPEG4AAC || 'aac ',
           audioQuality: Audio.IOSAudioQuality.LOW,
           sampleRate: 16000,
           numberOfChannels: 1,
