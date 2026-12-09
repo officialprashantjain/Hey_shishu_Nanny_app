@@ -34,6 +34,7 @@ const AGE_OPTIONS = [
   { label: "School Age (5+)", value: "school_age" },
   { label: "Teenager", value: "teenager" },
 ];
+const SPECIAL_CHILD_VALUE = "specially_child";
 const SKILL_OPTIONS = [
   { label: "First Aid", value: "first_aid" },
   { label: "Cooking", value: "cooking" },
@@ -121,7 +122,7 @@ export default function PersonalInfoScreen() {
     }
   };
 
-  const footerBottomPadding = Math.max(insets.bottom, 16);
+  const footerBottomPadding = Platform.OS === "android" && insets.bottom === 0 ? 32 : 16;
 
   return (
     <KeyboardAvoidingView
@@ -224,6 +225,54 @@ export default function PersonalInfoScreen() {
           </View>
         </View>
 
+        {/* ── 6B. Special Care Specialty (Specially Child — stored in ageGroupSpecialty) */}
+        <View style={[styles.sectionCard, styles.specialSectionCard]}>
+          <View style={styles.specialHeaderRow}>
+            <Text style={styles.sectionTitle}>Special Care</Text>
+            <View style={styles.specialTagBadge}>
+              <Text style={styles.specialTagText}>HIGHLIGHTED</Text>
+            </View>
+          </View>
+          <Text style={styles.specialSubtitle}>
+            Experienced in caring for physically disabled or differently-abled children
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[
+              styles.specialOptionCard,
+              selectedAges.includes(SPECIAL_CHILD_VALUE) && styles.specialOptionCardSelected,
+            ]}
+            onPress={() => toggleChip(SPECIAL_CHILD_VALUE, selectedAges, setSelectedAges)}
+          >
+            <View style={styles.specialOptionLeft}>
+              <Text style={styles.specialOptionEmoji}>💛</Text>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.specialOptionTitle,
+                    selectedAges.includes(SPECIAL_CHILD_VALUE) && styles.specialOptionTitleSelected,
+                  ]}
+                >
+                  Specially Child
+                </Text>
+                <Text style={styles.specialOptionDesc}>
+                  Physically disabled / special care support
+                </Text>
+              </View>
+            </View>
+            <View
+              style={[
+                styles.specialCheckCircle,
+                selectedAges.includes(SPECIAL_CHILD_VALUE) && styles.specialCheckCircleSelected,
+              ]}
+            >
+              {selectedAges.includes(SPECIAL_CHILD_VALUE) ? (
+                <Text style={styles.specialCheckMark}>✓</Text>
+              ) : null}
+            </View>
+          </TouchableOpacity>
+        </View>
+
         {/* ── 7. Skills ────────────────────────────────────────────────────────── */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Caregiver Skills</Text>
@@ -234,20 +283,22 @@ export default function PersonalInfoScreen() {
       </ScrollView>
 
       {/* ── Footer Save Button ───────────────────────────────────────────────── */}
-      <View style={[styles.footer, { paddingBottom: footerBottomPadding }]}>
-        <TouchableOpacity
-          style={[styles.saveBtn, isSaving && { opacity: 0.7 }]}
-          onPress={handleSave}
-          disabled={isSaving}
-          activeOpacity={0.8}
-        >
-          {isSaving ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text style={styles.saveBtnText}>Save Changes</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <SafeAreaView edges={["bottom"]} style={styles.footer}>
+        <View style={{ paddingBottom: footerBottomPadding }}>
+          <TouchableOpacity
+            style={[styles.saveBtn, isSaving && { opacity: 0.7 }]}
+            onPress={handleSave}
+            disabled={isSaving}
+            activeOpacity={0.8}
+          >
+            {isSaving ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={styles.saveBtnText}>Save Changes</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     </KeyboardAvoidingView>
   );
 }
@@ -369,6 +420,97 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.primary + "15", borderColor: colors.primary },
   chipText: { fontFamily: fonts.rubik, fontSize: 13, color: colors.description },
   chipTextSelected: { fontFamily: fonts.rubikBold, color: colors.primary },
+  // Special Care Highlighted Section
+  specialSectionCard: {
+    borderWidth: 1.5,
+    borderColor: "#F59E0B",
+    backgroundColor: "#FFFDF7",
+  },
+  specialHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  specialTagBadge: {
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  specialTagText: {
+    fontFamily: fonts.rubikBold,
+    fontSize: 10,
+    color: "#B45309",
+    letterSpacing: 0.6,
+  },
+  specialSubtitle: {
+    fontFamily: fonts.rubik,
+    fontSize: 12,
+    color: "#6B7280",
+    marginBottom: 14,
+    lineHeight: 17,
+  },
+  specialOptionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1.5,
+    borderColor: "#FCD34D",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  specialOptionCardSelected: {
+    backgroundColor: colors.primary + "12",
+    borderColor: colors.primary,
+  },
+  specialOptionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+    paddingRight: 10,
+  },
+  specialOptionEmoji: {
+    fontSize: 22,
+  },
+  specialOptionTitle: {
+    fontFamily: fonts.rubikBold,
+    fontSize: 15,
+    color: colors.description,
+  },
+  specialOptionTitleSelected: {
+    color: colors.primary,
+  },
+  specialOptionDesc: {
+    fontFamily: fonts.rubik,
+    fontSize: 12,
+    color: "#6B7280",
+    marginTop: 2,
+  },
+  specialCheckCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#D1D5DB",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+  },
+  specialCheckCircleSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  specialCheckMark: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
   // Footer
   footer: {
     backgroundColor: colors.background,

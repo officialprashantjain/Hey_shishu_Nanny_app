@@ -54,6 +54,14 @@ const supportService = {
   closeTicket: (ticketId) => {
     return api.patch(`/support/tickets/${ticketId}/close`);
   },
+
+  /**
+   * Fetch dynamic Admin Support & Emergency Helpline numbers
+   * GET /support/contact
+   */
+  getSupportContact: () => {
+    return api.get("/support/contact");
+  },
 };
 
 export default supportService;

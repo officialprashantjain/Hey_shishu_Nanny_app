@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Alert, Platform, Modal, KeyboardAvoidingView, TextInput,
-  Animated
+  Animated, Linking
 } from 'react-native';
 import { Audio } from 'expo-av';
 import { CustomImage as Image } from '../../../../src/components/common/CustomImage';
@@ -19,7 +19,8 @@ import { useAlert } from '../../../../src/contexts/AlertContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useMemo } from 'react';
 import { promptAndStartCall } from '../../../../src/utils/callLauncher';
-import { resolveParentName, resolveParentPhone } from '../../../../src/utils/parentHelper';
+import { resolveParentName, resolveParentPhone, getCleanPhoneNumber } from '../../../../src/utils/parentHelper';
+import supportService from '../../../../src/services/support.service';
 import { resolveChildName, resolveChildAge, resolveChildPhoto } from '../../../../src/utils/childHelper';
 import { resolveBookingDateAndSchedule, resolveBookingAddress, resolveBookingDistance } from '../../../../src/utils/bookingHelper';
 
@@ -143,7 +144,34 @@ export default function ServiceScreen() {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showSosModal, setShowSosModal] = useState(false);
+  const [supportContact, setSupportContact] = useState({
+    supportContactNumber: '',
+    emergencyContactNumber: '112',
+  });
   const [otp, setOtp] = useState(['', '', '', '']);
+
+  const loadSupportContact = useCallback(async () => {
+    try {
+      const res = await supportService.getSupportContact();
+      const data = res?.data?.data || res?.data || {};
+      setSupportContact({
+        supportContactNumber: data.supportContactNumber || '',
+        emergencyContactNumber: data.emergencyContactNumber || '112',
+      });
+    } catch (err) {
+      console.warn('[ServiceScreen] Failed to fetch support contact:', err?.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSupportContact();
+  }, [loadSupportContact]);
+
+  useEffect(() => {
+    if (showSosModal) {
+      loadSupportContact();
+    }
+  }, [showSosModal, loadSupportContact]);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const [maskedPhone, setMaskedPhone] = useState('');
@@ -661,12 +689,20 @@ export default function ServiceScreen() {
 
             <TouchableOpacity 
               style={[styles.sosActionBtn, { backgroundColor: '#E53935' }]} 
-              onPress={() => { setShowSosModal(false); /* Linking.openURL('tel:112') */ }}
+              onPress={() => {
+                setShowSosModal(false);
+                const emergencyNum = (supportContact.emergencyContactNumber || '112').replace(/[^\d+]/g, '') || '112';
+                Linking.openURL(`tel:${emergencyNum}`).catch(() => {
+                  showAlert('Call Failed', 'Could not open phone dialer on this device.');
+                });
+              }}
             >
               <Ionicons name="warning-outline" size={24} color={colors.white} />
               <View style={{ marginLeft: 16 }}>
                 <Text style={styles.sosActionTitleLight}>Call Emergency</Text>
-                <Text style={styles.sosActionSubLight}>Police / Ambulance (112)</Text>
+                <Text style={styles.sosActionSubLight}>
+                  Police / Ambulance ({supportContact.emergencyContactNumber || '112'})
+                </Text>
               </View>
             </TouchableOpacity>
 
@@ -691,16 +727,38 @@ export default function ServiceScreen() {
               </View>
             </TouchableOpacity>
 
-            {/* <TouchableOpacity 
+            <TouchableOpacity 
               style={[styles.sosActionBtn, { backgroundColor: '#F3F4F6', borderWidth: 1, borderColor: '#EAEAEA', marginBottom: 24 }]} 
-              onPress={() => { setShowSosModal(false); router.push('/(main)/messages/incoming_call'); }}
+              onPress={() => {
+                setShowSosModal(false);
+                const rawSupport = supportContact.supportContactNumber;
+                if (!rawSupport) {
+                  showAlert(
+                    'Support Unavailable',
+                    'Admin support contact number is not configured yet. Please raise a support ticket from your profile.',
+                    [
+                      { text: 'OK', style: 'cancel' },
+                      { text: 'Raise Ticket', onPress: () => router.push('/(main)/support') },
+                    ]
+                  );
+                  return;
+                }
+                const cleanSupport = getCleanPhoneNumber(rawSupport) || rawSupport.replace(/[^\d+]/g, '');
+                Linking.openURL(`tel:${cleanSupport}`).catch(() => {
+                  showAlert('Call Failed', 'Could not open phone dialer on this device.');
+                });
+              }}
             >
               <Ionicons name="headset-outline" size={24} color={colors.primary} />
-              <View style={{ marginLeft: 16 }}>
+              <View style={{ marginLeft: 16, flex: 1 }}>
                 <Text style={styles.sosActionTitleDark}>HeyShishu Support</Text>
-                <Text style={styles.sosActionSubDark}>24/7 Safety Team</Text>
+                <Text style={styles.sosActionSubDark}>
+                  {supportContact.supportContactNumber
+                    ? `24/7 Safety Team (${supportContact.supportContactNumber})`
+                    : '24/7 Safety Team'}
+                </Text>
               </View>
-            </TouchableOpacity> */}
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.sosCancelLink} onPress={() => setShowSosModal(false)}>
               <Text style={styles.sosCancelText}>Cancel</Text>
