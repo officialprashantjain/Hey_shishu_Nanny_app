@@ -59,6 +59,9 @@ export function subscribeCalls(listener) { listeners.add(listener); return () =>
 
 async function channels() {
   if (!notifee) return;
+  await notifee.createChannel({ id: 'booking_alerts', name: 'Booking requests & alerts',
+    importance: AndroidImportance.HIGH, sound: 'default', vibration: true,
+    visibility: AndroidVisibility.PUBLIC });
   await notifee.createChannel({ id: 'incoming_calls_v3', name: 'Incoming calls',
     importance: AndroidImportance.HIGH, sound: 'ringtone', vibration: true,
     visibility: AndroidVisibility.PUBLIC });
@@ -218,11 +221,34 @@ const handleMessage = async (message) => {
     if (saved?.data?.callId === data.callId && saved.action === 'incoming' && !answeredIds.has(data.callId)) await finishNativeCall(data.callId, data.uuid, 4);
   }
 };
+let lastSyncedFcmToken = null;
+let lastSyncedUserId = null;
+
 const registerToken = async (token, transport = 'fcm') => {
-  if (!token || !(await getSession())?.token) return;
+  const session = await getSession();
+  if (!token || !session?.token) return;
   await api.post('/calls/device-token', { token, transport, platform: Platform.OS,
     environment: Constants.expoConfig?.extra?.callPushEnvironment === 'sandbox' ? 'sandbox' : 'production' });
+  if (transport === 'fcm') {
+    lastSyncedFcmToken = token;
+    lastSyncedUserId = session.user?._id || null;
+  }
 };
+
+export async function syncPushToken() {
+  if (!isNative || !messaging) return;
+  const session = await getSession();
+  if (!session?.token) return;
+  if (Platform.OS === 'ios' && !messaging().isDeviceRegisteredForRemoteMessages) {
+    await messaging().registerDeviceForRemoteMessages();
+  }
+  const fcmToken = await messaging().getToken();
+  const userId = session.user?._id || null;
+  if (fcmToken && (fcmToken !== lastSyncedFcmToken || userId !== lastSyncedUserId)) {
+    await registerToken(fcmToken, 'fcm');
+  }
+  if (voipToken) await registerToken(voipToken, 'voip');
+}
 
 export async function registerCallNotifications() {
   if (!isNative) return;
@@ -236,7 +262,7 @@ export async function registerCallNotifications() {
       ]);
     }
   }
-  else await messaging().requestPermission();
+  else await messaging().requestPermission({ alert: true, badge: true, sound: true });
   if (Platform.OS === 'ios' && !messaging().isDeviceRegisteredForRemoteMessages) await messaging().registerDeviceForRemoteMessages();
   await registerToken(await messaging().getToken());
   if (voipToken) await registerToken(voipToken, 'voip');

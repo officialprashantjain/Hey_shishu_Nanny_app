@@ -5,12 +5,36 @@
 
 import { io } from 'socket.io-client';
 import { getSession } from '../utils/storage';
+import { refreshAccessToken } from './api';
+
+function isTokenFresh(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = JSON.parse(globalThis.atob(payload));
+    return decoded.exp * 1000 > Date.now() + 30000;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function getValidSocketToken() {
+  const session = await getSession();
+  if (!session?.token) return null;
+  if (!session.refreshToken || isTokenFresh(session.token)) return session.token;
+  try {
+    const refreshed = await refreshAccessToken();
+    return refreshed || (await getSession())?.token || null;
+  } catch (_) {
+    return (await getSession())?.token || null;
+  }
+}
 
 class SocketService {
   constructor() {
     this.socket = null;
     this.isConnecting = false;
     this.listeners = new Map();
+    this._refreshingAuth = false;
   }
 
   /**
@@ -22,7 +46,7 @@ class SocketService {
   }
 
   /**
-   * Connect to Socket.IO server with JWT authentication
+   * Connect to Socket.IO server with JWT authentication (auto-refreshing stale access tokens)
    */
   async connect() {
     if (this.socket && this.socket.connected) {
@@ -36,13 +60,19 @@ class SocketService {
     this.isConnecting = true;
 
     try {
-      const session = await getSession();
-      const token = session?.token;
+      const token = await getValidSocketToken();
 
       if (!token) {
         console.warn('[SocketService] Cannot connect: No auth token found.');
         this.isConnecting = false;
         return null;
+      }
+
+      if (this.socket) {
+        this.socket.auth = { token };
+        this.socket.connect();
+        this.isConnecting = false;
+        return this.socket;
       }
 
       const socketUrl = this.getSocketUrl();
@@ -72,9 +102,23 @@ class SocketService {
         this.isConnecting = false;
       });
 
-      this.socket.on('connect_error', (err) => {
+      this.socket.on('connect_error', async (err) => {
         console.warn('[SocketService] Connection error:', err.message);
         this.isConnecting = false;
+        if (!this._refreshingAuth && /auth|token|expired/i.test(err?.message || '')) {
+          this._refreshingAuth = true;
+          try {
+            const refreshed = await refreshAccessToken();
+            if (refreshed && this.socket) {
+              this.socket.auth = { token: refreshed };
+              this.socket.connect();
+            }
+          } catch (_) {
+            // Keep retry passive until next foreground/connect attempt
+          } finally {
+            this._refreshingAuth = false;
+          }
+        }
       });
 
       return this.socket;

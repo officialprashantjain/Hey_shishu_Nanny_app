@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import callService from '../../services/callService';
-import { registerCallNotifications, subscribeCalls, consumeInitialCallAction, getPendingCall, showIncomingCall, finishNativeCall } from '../../services/nativeCallService';
+import { registerCallNotifications, syncPushToken, subscribeCalls, consumeInitialCallAction, getPendingCall, showIncomingCall, finishNativeCall } from '../../services/nativeCallService';
 
 export default function IncomingCallWatcher() {
   const router = useRouter();
@@ -59,7 +59,8 @@ export default function IncomingCallWatcher() {
       try {
         await present(await getPendingCall());
         if (AppState.currentState !== 'active') return;
-        register();
+        if (!registered) register();
+        else syncPushToken().catch((err) => console.warn('[Push sync] Deferred:', err?.message));
       } catch (error) { console.warn('[Incoming call] Local check deferred:', error.message); }
     };
     const unsubscribe = subscribeCalls(present);

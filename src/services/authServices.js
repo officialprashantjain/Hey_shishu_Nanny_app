@@ -2,6 +2,7 @@ import api, { logoutSession } from './api';
 import { loginStart, loginSuccess, loginFailure, logout as logoutAction } from '../redux/slices/authSlice';
 import { fetchProfileStart, fetchProfileSuccess, fetchProfileFailure, clearProfile } from '../redux/slices/profileSlice';
 import { getMyProfile } from './nannyService';
+import { registerCallNotifications } from './nativeCallService';
 
 // ─── LOGIN ─────────────────────────────────────────────────────────────────────
 // Returns { success, isProfileComplete } on success, or { success: false, message } on fail
@@ -13,6 +14,7 @@ export const loginNanny = (email, password) => async (dispatch) => {
     // response = { status: 'success', token: '...', data: { _id, fullName, email, role } }
 
     dispatch(loginSuccess({ token: response.token, data: response.data }));
+    registerCallNotifications().catch((err) => console.warn('[Nanny Auth] Push registration deferred:', err?.message));
 
     // ── After login: fetch full nanny profile ──────────────────────────────────
     dispatch(fetchProfileStart());
@@ -64,6 +66,7 @@ export const verifyOtp = (phoneNumber, otp) => async (dispatch) => {
     // response = { status: 'success', token: '...', data: { _id, fullName, email, role } }
 
     dispatch(loginSuccess({ token: response.token, data: response.data }));
+    registerCallNotifications().catch((err) => console.warn('[Nanny Auth] Push registration deferred:', err?.message));
 
     // ── After verification: fetch full nanny profile ────────────────────────────
     dispatch(fetchProfileStart());

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
+  AppState,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -68,8 +69,16 @@ export default function InAppNotificationBanner() {
 
     socketService.on('booking_notification', handleBookingNotification);
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        socketService.connect();
+        dispatch(fetchPendingBookings());
+      }
+    });
+
     return () => {
       socketService.off('booking_notification', handleBookingNotification);
+      appStateSub.remove();
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, [dispatch]);

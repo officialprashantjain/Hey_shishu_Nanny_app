@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nanny App",
     "slug": "nanny-app",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "scheme": "nannyapp",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,7 +17,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.prakhar9129.heyshishu-nannyapp",
       "googleServicesFile": "./config/GoogleService-Info.plist",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -37,7 +37,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.heyshishu.nannyapp",
-      "versionCode": 2,
+      "versionCode": 3,
       "edgeToEdgeEnabled": true,
       "navigationBarColor": "#FFF6E6",
       "navigationBarTranslucent": false,
