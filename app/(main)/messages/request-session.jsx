@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Modal,
   Dimensions,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomImage as Image } from "../../../src/components/common/CustomImage";
@@ -22,7 +23,9 @@ export default function RequestSessionScreen() {
 
   const handleSendNow = () => {
     setModalVisible(false);
-    router.push("/(main)/messages/request-sent");
+    setTimeout(() => {
+      router.push("/(main)/messages/request-sent");
+    }, Platform.OS === "ios" ? 250 : 0);
   };
 
   return (

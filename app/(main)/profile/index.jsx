@@ -7,6 +7,7 @@ import {
   ScrollView,
   Modal,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomImage as Image } from "../../../src/components/common/CustomImage";
@@ -149,8 +150,12 @@ export default function ProfileScreen() {
     }
   };
 
+  const waitForIosModalDismiss = () =>
+    Platform.OS === "ios" ? new Promise((resolve) => setTimeout(resolve, 350)) : Promise.resolve();
+
   const handlePickImage = async () => {
     setIsPhotoModalVisible(false);
+    await waitForIosModalDismiss();
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       showAlert('Permission Denied', 'Sorry, we need camera roll permissions to make this work!');
@@ -171,6 +176,7 @@ export default function ProfileScreen() {
 
   const handleTakePhoto = async () => {
     setIsPhotoModalVisible(false);
+    await waitForIosModalDismiss();
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
       showAlert('Permission Denied', 'Sorry, we need camera permissions to make this work!');
@@ -349,7 +355,9 @@ export default function ProfileScreen() {
                 onPress={() => {
                   setIsLogoutModalVisible(false);
                   dispatch(logoutNanny()).then(() => {
-                    router.replace("/(onboarding)/splash-screen");
+                    setTimeout(() => {
+                      router.replace("/(onboarding)/splash-screen");
+                    }, Platform.OS === "ios" ? 250 : 0);
                   });
                 }}
               >

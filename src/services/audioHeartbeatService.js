@@ -258,6 +258,8 @@ class AudioHeartbeatService {
    * When forRecording=false: explicitly releases hardware mic session so the device OS green indicator turns off.
    */
   async configureAudioMode(forRecording = false) {
+    const t0 = Date.now();
+    console.log(`[AudioHeartbeat:${Platform.OS}] configureAudioMode(forRecording=${forRecording}) START`);
     try {
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: forRecording,
@@ -266,8 +268,9 @@ class AudioHeartbeatService {
         shouldDuckAndroid: true,
         playThroughEarpieceAndroid: false,
       });
+      console.log(`[AudioHeartbeat:${Platform.OS}] configureAudioMode(forRecording=${forRecording}) DONE in ${Date.now() - t0}ms`);
     } catch (err) {
-      console.warn('[AudioHeartbeat] AudioMode error:', err);
+      console.warn(`[AudioHeartbeat:${Platform.OS}] AudioMode error after ${Date.now() - t0}ms:`, err);
     }
   }
 
@@ -333,7 +336,10 @@ class AudioHeartbeatService {
         web: {},
       };
 
+      const createStart = Date.now();
+      console.log(`[AudioHeartbeat:${Platform.OS}] Audio.Recording.createAsync START`);
       const { recording } = await Audio.Recording.createAsync(recordingPreset);
+      console.log(`[AudioHeartbeat:${Platform.OS}] Audio.Recording.createAsync DONE in ${Date.now() - createStart}ms`);
       this.recording = recording;
 
       // 4. Background-Resilient Wall-Clock Wait Loop:
@@ -363,7 +369,10 @@ class AudioHeartbeatService {
       }
 
       // 5. Stop and unload recording
+      const stopStart = Date.now();
+      console.log(`[AudioHeartbeat:${Platform.OS}] recording.stopAndUnloadAsync START`);
       await recording.stopAndUnloadAsync();
+      console.log(`[AudioHeartbeat:${Platform.OS}] recording.stopAndUnloadAsync DONE in ${Date.now() - stopStart}ms`);
       const uri = recording.getURI();
       console.log('[AudioHeartbeat] ✅ Recording completed for sample duration, URI:', uri);
       this.recording = null;

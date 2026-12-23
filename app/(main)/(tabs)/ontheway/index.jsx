@@ -126,6 +126,7 @@ export default function OnTheWayScreen() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const [maskedPhone, setMaskedPhone] = useState('');
+  const [otpFeedback, setOtpFeedback] = useState(null);
   const otpRefs = useRef([]);
 
   useEffect(() => {
@@ -140,14 +141,22 @@ export default function OnTheWayScreen() {
     if (!ACTIVE_JOB || sendingOtp) return;
     try {
       setSendingOtp(true);
+      setOtpFeedback(null);
       const res = await sendStartOtpApi(ACTIVE_JOB.id, ACTIVE_JOB.shiftId);
-      if (res?.data?.data?.maskedPhone) {
-        setMaskedPhone(res.data.data.maskedPhone);
+      const phone = res?.data?.data?.maskedPhone;
+      if (phone) {
+        setMaskedPhone(phone);
       }
       setResendTimer(45);
-      showAlert('Code Sent! ✨', `A 4-digit verification OTP was sent to the parent's phone ${res?.data?.data?.maskedPhone ? `(${res.data.data.maskedPhone})` : ''} via SMS.`);
+      setOtpFeedback({
+        type: 'info',
+        text: `Code Sent! A 4-digit verification OTP was sent to the parent's phone ${phone ? `(${phone})` : ''} via SMS.`,
+      });
     } catch (err) {
-      showAlert('Error', err?.response?.data?.message || 'Could not send verification OTP to parent.');
+      setOtpFeedback({
+        type: 'error',
+        text: err?.response?.data?.message || 'Could not send verification OTP to parent.',
+      });
     } finally {
       setSendingOtp(false);
     }
@@ -155,6 +164,7 @@ export default function OnTheWayScreen() {
 
   const handleOpenArrivalOtpModal = async () => {
     if (!ACTIVE_JOB) return;
+    setOtpFeedback(null);
     setShowOtpModal(true);
     setOtp(['', '', '', '']);
     await sendStartOtpToParent();
@@ -258,13 +268,20 @@ export default function OnTheWayScreen() {
   const handleVerifyOtp = async () => {
     const enteredOtp = otp.join('');
     if (enteredOtp.length < 4) {
-      showAlert('Incomplete OTP', 'Please enter the 4-digit OTP provided by the parent.');
+      setOtpFeedback({
+        type: 'error',
+        text: 'Please enter the 4-digit OTP provided by the parent.',
+      });
       return;
     }
     if (!ACTIVE_JOB) {
-      showAlert('Error', 'No active job found.');
+      setOtpFeedback({
+        type: 'error',
+        text: 'No active job found.',
+      });
       return;
     }
+    setOtpFeedback(null);
     
     try {
       if (ACTIVE_JOB.isShift) {
@@ -277,9 +294,15 @@ export default function OnTheWayScreen() {
         if (startDailyShift.fulfilled.match(resultAction)) {
           setShowOtpModal(false);
           setOtp(['', '', '', '']);
-          setShowAudioModal(true);
+          setOtpFeedback(null);
+          setTimeout(() => {
+            setShowAudioModal(true);
+          }, Platform.OS === 'ios' ? 350 : 0);
         } else {
-          showAlert('Error', resultAction.payload || 'Incorrect OTP or verification failed.');
+          setOtpFeedback({
+            type: 'error',
+            text: resultAction.payload || 'Incorrect OTP or verification failed.',
+          });
         }
       } else {
         // Classic Flow
@@ -287,13 +310,22 @@ export default function OnTheWayScreen() {
         if (startRunningBooking.fulfilled.match(resultAction)) {
           setShowOtpModal(false);
           setOtp(['', '', '', '']);
-          setShowAudioModal(true);
+          setOtpFeedback(null);
+          setTimeout(() => {
+            setShowAudioModal(true);
+          }, Platform.OS === 'ios' ? 350 : 0);
         } else {
-          showAlert('Error', resultAction.payload || 'Incorrect OTP or verification failed.');
+          setOtpFeedback({
+            type: 'error',
+            text: resultAction.payload || 'Incorrect OTP or verification failed.',
+          });
         }
       }
     } catch (error) {
-      showAlert('Error', 'An unexpected error occurred verifying OTP.');
+      setOtpFeedback({
+        type: 'error',
+        text: 'An unexpected error occurred verifying OTP.',
+      });
     }
   };
 
@@ -533,6 +565,30 @@ export default function OnTheWayScreen() {
               </Text> for the 4-digit OTP sent to their mobile {maskedPhone ? `(${maskedPhone})` : ''} to confirm you have arrived.
             </Text>
 
+            {otpFeedback?.text ? (
+              <View
+                style={{
+                  backgroundColor: otpFeedback.type === 'error' ? '#FEE2E2' : '#E8F5E9',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  marginBottom: 14,
+                  width: '100%',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: fonts.rubik,
+                    fontSize: 12,
+                    textAlign: 'center',
+                    color: otpFeedback.type === 'error' ? '#B91C1C' : '#1B5E20',
+                  }}
+                >
+                  {otpFeedback.text}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.otpRow}>
               {otp.map((digit, idx) => (
                 <TextInput
@@ -600,7 +656,9 @@ export default function OnTheWayScreen() {
               title="Allow Microphone & Start"
               onPress={() => {
                 setShowAudioModal(false);
-                router.replace('/(main)/(tabs)/service');
+                setTimeout(() => {
+                  router.replace('/(main)/(tabs)/service');
+                }, Platform.OS === 'ios' ? 250 : 0);
               }}
               style={{ borderRadius: 30, marginBottom: 12, width: '100%', backgroundColor: colors.primary }}
             />

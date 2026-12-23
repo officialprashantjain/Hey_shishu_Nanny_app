@@ -36,9 +36,26 @@ export default function ServiceScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      console.log(`[ServiceScreen:${Platform.OS}] Focus -> fetching onrunning bookings`);
       dispatch(fetchOnrunningBookings());
     }, [dispatch])
   );
+
+  // Diagnostic JS-thread stall watchdog (logs only if JS event loop blocks > 500ms)
+  useEffect(() => {
+    let lastTick = Date.now();
+    const watchdog = setInterval(() => {
+      const now = Date.now();
+      const drift = now - lastTick - 250;
+      if (drift > 500) {
+        console.warn(
+          `[ServiceScreen:Watchdog:${Platform.OS}] ⚠️ JS thread stalled for ${drift}ms (isRecording=${audioHeartbeatService.isRecordingActive})`
+        );
+      }
+      lastTick = now;
+    }, 250);
+    return () => clearInterval(watchdog);
+  }, []);
 
   const ACTIVE_JOB = useMemo(() => {
     // ── MULTI-DAY SHIFT FLOW ──
@@ -175,7 +192,14 @@ export default function ServiceScreen() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const [maskedPhone, setMaskedPhone] = useState('');
+  const [otpFeedback, setOtpFeedback] = useState(null);
   const otpRefs = useRef([]);
+
+  const safeShowAlertAfterModal = useCallback((title, message, buttons) => {
+    setTimeout(() => {
+      showAlert(title, message, buttons);
+    }, Platform.OS === 'ios' ? 350 : 0);
+  }, [showAlert]);
 
   useEffect(() => {
     if (resendTimer <= 0) return;
@@ -189,14 +213,22 @@ export default function ServiceScreen() {
     if (!ACTIVE_JOB || sendingOtp) return;
     try {
       setSendingOtp(true);
+      setOtpFeedback(null);
       const res = await sendEndOtpApi(ACTIVE_JOB.id, ACTIVE_JOB.shiftId);
-      if (res?.data?.data?.maskedPhone) {
-        setMaskedPhone(res.data.data.maskedPhone);
+      const phone = res?.data?.data?.maskedPhone;
+      if (phone) {
+        setMaskedPhone(phone);
       }
       setResendTimer(45);
-      showAlert('Code Sent! ✨', `A 4-digit completion code was sent to the parent's mobile ${res?.data?.data?.maskedPhone ? `(${res.data.data.maskedPhone})` : ''} via SMS.`);
+      setOtpFeedback({
+        type: 'info',
+        text: `Code Sent! A 4-digit completion code was sent to the parent's mobile ${phone ? `(${phone})` : ''} via SMS.`,
+      });
     } catch (err) {
-      showAlert('Error', err?.response?.data?.message || 'Could not send completion code to parent.');
+      setOtpFeedback({
+        type: 'error',
+        text: err?.response?.data?.message || 'Could not send completion code to parent.',
+      });
     } finally {
       setSendingOtp(false);
     }
@@ -204,6 +236,8 @@ export default function ServiceScreen() {
 
   const handleOpenEndOtpModal = async () => {
     if (!ACTIVE_JOB) return;
+    console.log(`[ServiceScreen:${Platform.OS}] Opening OTP modal & sending end OTP`);
+    setOtpFeedback(null);
     setShowOtpModal(true);
     setOtp(['', '', '', '']);
     await sendEndOtpToParent();
@@ -238,6 +272,7 @@ export default function ServiceScreen() {
   useEffect(() => {
     let waveInterval;
     if (isRecording) {
+      console.log(`[ServiceScreen:${Platform.OS}] Wave animation START (15 bars @ 200ms, useNativeDriver=false)`);
       waveInterval = setInterval(() => {
         waves.forEach((wave) => {
           Animated.timing(wave, {
@@ -248,6 +283,7 @@ export default function ServiceScreen() {
         });
       }, 200);
     } else {
+      console.log(`[ServiceScreen:${Platform.OS}] Wave animation STOP`);
       waves.forEach((wave) => {
         Animated.timing(wave, {
           toValue: 4, // Drop to baseline
@@ -292,13 +328,16 @@ export default function ServiceScreen() {
   useEffect(() => {
     (async () => {
       try {
+        console.log(`[ServiceScreen:${Platform.OS}] Requesting Audio.requestPermissionsAsync()`);
         const { status } = await Audio.requestPermissionsAsync();
         const granted = status === 'granted';
+        console.log(`[ServiceScreen:${Platform.OS}] Audio permission status=${status}`);
         setMicPermissionGranted(granted);
         if (granted) {
           const sessionId = activeShift?._id || ACTIVE_JOB?.shiftId || ACTIVE_JOB?.id;
           const isAudioRecordingOpted = Boolean(ACTIVE_JOB?.hasAudioRecording);
           if (sessionId && isAudioRecordingOpted && !audioHeartbeatService.isRecordingActive && !audioHeartbeatService.activeShiftId) {
+            console.log(`[ServiceScreen:${Platform.OS}] Starting audioHeartbeatService from permission effect for`, sessionId);
             audioHeartbeatService.start(sessionId, (state) => {
               setHeartbeatState((prev) => ({ ...prev, ...state }));
             });
@@ -343,11 +382,15 @@ export default function ServiceScreen() {
     // but preserving the UI structure if so.
     const enteredOtp = otp.join('');
     if (enteredOtp.length < 4) {
-      showAlert('Incomplete OTP', 'Please enter the 4-digit completion code provided by the parent.');
+      setOtpFeedback({
+        type: 'error',
+        text: 'Please enter the 4-digit completion code provided by the parent.',
+      });
       return;
     }
     
     if (!ACTIVE_JOB) return;
+    setOtpFeedback(null);
     
     try {
       if (ACTIVE_JOB.isShift) {
@@ -357,12 +400,18 @@ export default function ServiceScreen() {
            audioHeartbeatService.stop();
            setShowOtpModal(false);
            setOtp(['', '', '', '']);
-           setShowSuccessModal(true);
+           setOtpFeedback(null);
+           setTimeout(() => {
+             setShowSuccessModal(true);
+           }, Platform.OS === 'ios' ? 350 : 0);
            if (resultAction.payload.isFullyCompleted) {
               // Master Booking is done
            }
         } else {
-           showAlert('Error', resultAction.payload || 'Incorrect completion code or failed to complete daily shift.');
+           setOtpFeedback({
+             type: 'error',
+             text: resultAction.payload || 'Incorrect completion code or failed to complete daily shift.',
+           });
         }
       } else {
         // Classic Session flow
@@ -371,13 +420,22 @@ export default function ServiceScreen() {
             audioHeartbeatService.stop();
             setShowOtpModal(false);
             setOtp(['', '', '', '']);
-            setShowSuccessModal(true);
+            setOtpFeedback(null);
+            setTimeout(() => {
+              setShowSuccessModal(true);
+            }, Platform.OS === 'ios' ? 350 : 0);
         } else {
-            showAlert('Error', resultAction.payload || 'Incorrect completion code');
+            setOtpFeedback({
+              type: 'error',
+              text: resultAction.payload || 'Incorrect completion code',
+            });
         }
       }
     } catch(e) {
-      showAlert('Error', 'Unexpected error finalizing service.');
+      setOtpFeedback({
+        type: 'error',
+        text: 'Unexpected error finalizing service.',
+      });
     }
   };
 
@@ -596,6 +654,30 @@ export default function ServiceScreen() {
               </Text> for the final 4-digit completion code sent to their mobile {maskedPhone ? `(${maskedPhone})` : ''} to securely close this session.
             </Text>
 
+            {otpFeedback?.text ? (
+              <View
+                style={{
+                  backgroundColor: otpFeedback.type === 'error' ? '#FEE2E2' : '#E8F5E9',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  marginBottom: 14,
+                  width: '100%',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: fonts.rubik,
+                    fontSize: 12,
+                    textAlign: 'center',
+                    color: otpFeedback.type === 'error' ? '#B91C1C' : '#1B5E20',
+                  }}
+                >
+                  {otpFeedback.text}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.otpRow}>
               {otp.map((digit, idx) => (
                 <TextInput
@@ -663,8 +745,11 @@ export default function ServiceScreen() {
             <CustomButton
               title="Back to Job Board"
               onPress={() => {
+                console.log(`[ServiceScreen:${Platform.OS}] Closing success modal & navigating to requests`);
                 setShowSuccessModal(false);
-                router.replace('/(main)/(tabs)/requests');
+                setTimeout(() => {
+                  router.replace('/(main)/(tabs)/requests');
+                }, Platform.OS === 'ios' ? 250 : 0);
               }}
               style={{ borderRadius: 30, width: '100%', backgroundColor: colors.primary }}
             />
@@ -733,7 +818,7 @@ export default function ServiceScreen() {
                 setShowSosModal(false);
                 const rawSupport = supportContact.supportContactNumber;
                 if (!rawSupport) {
-                  showAlert(
+                  safeShowAlertAfterModal(
                     'Support Unavailable',
                     'Admin support contact number is not configured yet. Please raise a support ticket from your profile.',
                     [
@@ -745,7 +830,7 @@ export default function ServiceScreen() {
                 }
                 const cleanSupport = getCleanPhoneNumber(rawSupport) || rawSupport.replace(/[^\d+]/g, '');
                 Linking.openURL(`tel:${cleanSupport}`).catch(() => {
-                  showAlert('Call Failed', 'Could not open phone dialer on this device.');
+                  safeShowAlertAfterModal('Call Failed', 'Could not open phone dialer on this device.');
                 });
               }}
             >

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Modal,
+  Platform,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomImage as Image } from "../../../src/components/common/CustomImage";
@@ -100,7 +101,9 @@ export default function DeleteAccountScreen() {
                 style={styles.confirmBtn}
                 onPress={() => {
                   setIsModalVisible(false);
-                  router.push("/(auth)/login");
+                  setTimeout(() => {
+                    router.push("/(auth)/login");
+                  }, Platform.OS === "ios" ? 250 : 0);
                 }}
               >
                 <Text style={styles.confirmBtnText}>Delete</Text>
